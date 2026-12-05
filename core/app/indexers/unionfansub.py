@@ -22,6 +22,9 @@ from core.database.engine import engine
 from core.app.indexers.base import IndexerSearchError, IndexerResultError, SearchResults
 from core.database.models import TorrentCache
 from core.app.logger import logger
+
+# Fork cruzpazv: tope de páginas por consulta a browse.php
+MAX_PAGES = max(1, int(os.getenv('KITSUNARR_MAX_PAGES', '3')))
 from core.app.indexers.base import BaseIndexer
 from core.app.indexers.snapshots import (
     InvalidTrackerSnapshot,
@@ -1495,6 +1498,11 @@ class UnionFansubIndexer(BaseIndexer):
                     if not has_next:
                         break
                     if not has_search_query:
+                        break
+                    # Fork cruzpazv: tope de páginas por consulta (KITSUNARR_MAX_PAGES, 3 por defecto).
+                    if page + 1 >= MAX_PAGES:
+                        results.partial = True
+                        logger.info(f"[INDEXER] [{self.name}] Tope de páginas alcanzado: query='{query}', paginas={page + 1}.")
                         break
                     page += 1
 

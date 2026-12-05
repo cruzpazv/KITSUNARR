@@ -1,0 +1,50 @@
+# Fork cruzpazv de KITSUNARR
+
+Basado en la rama `develop` de [Kaizy48/KITSUNARR](https://github.com/Kaizy48/KITSUNARR) (0.6.0), GPLv3.
+Objetivo: buscar en Union Fansub con el **título en español** y con **pocas peticiones**.
+
+## Cambios
+
+| Qué | Dónde | Por qué |
+|---|---|---|
+| Título en español por serie (`titulos_es.json` y/o Seerr) | `services/metadata/spanish_titles.py`, `resolve_search` | UF titula en español; Sonarr solo tiene títulos TheTVDB (inglés, japonés, francés…). Con título ES se busca **solo** con él. |
+| Tope de nombres por búsqueda (3) | `search_context_indexer` | Upstream probaba todos los alias (10+ en series con traducciones). |
+| Tope de páginas por consulta (3) | `UnionFansubIndexer._search_internal` | Upstream recorría hasta 23 páginas por alias (>100 peticiones por búsqueda). |
+| Caché de páginas `browse.php` (10 min) | `core/app/indexers/pacing.py` | Sonarr repite la búsqueda; la segunda no vuelve a UF. |
+
+Sin título en español la búsqueda funciona como upstream, pero con los topes.
+La suite upstream se ejecuta con los topes desactivados (`tests/run_isolated.py`) y
+`tests/test_fork_cruzpazv.py` prueba los cambios.
+
+## Variables de entorno
+
+| Variable | Por defecto | Uso |
+|---|---|---|
+| `KITSUNARR_SEERR_URL` | (vacío) | p. ej. `http://192.168.1.221:5055`. Vacío = sin Seerr. |
+| `KITSUNARR_SEERR_KEY` | (vacío) | API key de Seerr. |
+| `KITSUNARR_TITULOS_ES` | `<DATA_DIR>/titulos_es.json` | Títulos manuales (tienen prioridad sobre Seerr). |
+| `KITSUNARR_MAX_ALIASES` | `3` | Nombres por búsqueda. |
+| `KITSUNARR_MAX_PAGES` | `3` | Páginas de `browse.php` por nombre. |
+| `KITSUNARR_PAGE_CACHE_SECONDS` | `600` | Caché de páginas de resultados (0 = sin caché). |
+
+## `titulos_es.json`
+
+En la carpeta de datos (`/app/data`, volumen `./kitsunarr/data`). Clave = TVDB id (lo muestra Sonarr en la ficha):
+
+```json
+{
+  "355966": "Los diarios de la boticaria",
+  "81797": ["One Piece"]
+}
+```
+
+Se relee solo al cambiar el archivo; no hace falta reiniciar. Útil cuando Seerr/TMDB no tiene
+el título en español o UF usa otro distinto.
+
+## Traer cambios de upstream
+
+```
+git fetch upstream
+git merge upstream/develop
+python tests/run_isolated.py
+```

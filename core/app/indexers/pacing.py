@@ -1,6 +1,7 @@
 """Ritmo compartido del raspado Union Fansub, un proceso/event loop."""
 
 import asyncio
+import os
 import time
 
 import httpx
@@ -50,6 +51,8 @@ class ScrapePacer:
 
 _loop = None
 _pacer = None
+PAGE_CACHE_SECONDS = max(0, int(os.getenv('KITSUNARR_PAGE_CACHE_SECONDS', '600')))
+_page_cache = {}
 
 
 # ------------------------------------------------------------
@@ -59,6 +62,24 @@ _pacer = None
 # No captura cancelación ni crea tasks fuera del lifecycle de la petición.
 # ------------------------------------------------------------
 async def paced_get(client, url, **kwargs):
+    # Fork cruzpazv: las páginas de resultados (browse.php) se guardan 10 min
+    # (KITSUNARR_PAGE_CACHE_SECONDS); una búsqueda repetida no vuelve a UF.
+    cacheable = '/browse.php?' in str(url)
+    if cacheable:
+        hit = _page_cache.get(str(url))
+        if hit and time.monotonic() < hit[0]:
+            return hit[1]
+    response = await _paced_get(client, url, **kwargs)
+    if cacheable and response.status_code == 200 and PAGE_CACHE_SECONDS > 0:
+        if len(_page_cache) >= 200:
+            now = time.monotonic()
+            for key in [k for k, v in _page_cache.items() if v[0] <= now] or list(_page_cache)[:50]:
+                _page_cache.pop(key, None)
+        _page_cache[str(url)] = (time.monotonic() + PAGE_CACHE_SECONDS, response)
+    return response
+
+
+async def _paced_get(client, url, **kwargs):
     global _loop, _pacer
     loop = asyncio.get_running_loop()
     if loop is not _loop:

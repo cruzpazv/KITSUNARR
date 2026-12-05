@@ -163,6 +163,14 @@ def local_context(engine, external, absolute=None):
 # de metadatos ni mezcla de aliases de otras hipótesis del pool.
 # ------------------------------------------------------------
 async def resolve_search(context, engine, catalog=None):
+    # Fork cruzpazv: tras resolver la serie, buscar en UF con su título en español
+    # (titulos_es.json / Seerr) y recortar el número de nombres por búsqueda.
+    context = await _resolve_search_upstream(context, engine, catalog)
+    from services.metadata.spanish_titles import apply_spanish_titles
+    return await apply_spanish_titles(context, engine)
+
+
+async def _resolve_search_upstream(context, engine, catalog=None):
     # Interactiva es texto literal: sin aliases ni consultas/semillas Sonarr.
     if context.interactive:
         return replace(context, tvdb_id=None, tracker_aliases=(), filter_aliases=(), query_candidates=None)
@@ -273,6 +281,8 @@ def search_names(query, title, aliases):
 async def search_context_indexer(indexer, context, cookie, deadline, *, on_result=None):
     names = ((context.tracker_query,) if context.interactive else
         search_names(context.tracker_query, '', context.tracker_aliases) or ('',))
+    from services.metadata.spanish_titles import MAX_ALIASES
+    names = names[:MAX_ALIASES]  # fork cruzpazv: tope de nombres por búsqueda
     filter_options = {'filter_aliases': context.filter_aliases} if context.filter_aliases and not context.interactive else {}
     results, seen = SearchResults(), set()
     completed, last_error = 0, None

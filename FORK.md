@@ -11,6 +11,7 @@ Objetivo: buscar en Union Fansub con el **título en español** y con **pocas pe
 | Título en español también como alias al **identificar** la ficha | `with_spanish_aliases` en `identity_runner._resolve` | Sin él, «Los diarios de la boticaria» no llega al 80 % contra los nombres de Sonarr y se publica sin `[tvdb-…]` ni temporada → Sonarr: «Unable to parse release». |
 | tmdbId desde Sonarr si la serie no está en el catálogo local | `_sonarr_tmdb` | Las series que pide Sonarr no siempre están guardadas en Kitsunarr. |
 | Parar de paginar cuando una página es ruido (≥ 50 % descartadas) | `_search_internal` | UF une las palabras con OR y ordena por relevancia: tras los buenos, miles de fichas sin relación. |
+| Pack sin marcador de temporada que encaja completo en la T1 → T1 | `resolve_season` | En UF la 1.ª temporada va sin marcador y las demás con «Temporada N». Si T1 y T2 tienen los mismos episodios (24/24), upstream lo dejaba ambiguo y Sonarr no podía usarlo. |
 | Tope de nombres por búsqueda (3) | `search_context_indexer` | Upstream probaba todos los alias (10+ en series con traducciones). |
 | Tope de páginas por consulta (3) | `UnionFansubIndexer._search_internal` | Upstream recorría hasta 23 páginas por alias (>100 peticiones por búsqueda). |
 | Caché de páginas `browse.php` (10 min) | `core/app/indexers/pacing.py` | Sonarr repite la búsqueda; la segunda no vuelve a UF. |
@@ -30,6 +31,7 @@ La suite upstream se ejecuta con los topes desactivados (`tests/run_isolated.py`
 | `KITSUNARR_MAX_PAGES` | `3` | Páginas de `browse.php` por nombre. |
 | `KITSUNARR_PAGE_CACHE_SECONDS` | `600` | Caché de páginas de resultados (0 = sin caché). |
 | `KITSUNARR_NOISE_STOP` | `1` | Parar al encontrar una página de ruido (0 = desactivado). |
+| `KITSUNARR_FIRST_SEASON_DEFAULT` | `1` | Pack sin marcador de temporada → T1 si encaja completo (0 = como upstream). |
 
 ## `titulos_es.json`
 

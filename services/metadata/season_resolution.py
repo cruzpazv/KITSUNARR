@@ -14,6 +14,8 @@ _EXTRA = re.compile(r'(?<![a-z0-9])(?:ncop\d{0,2}|nced\d{0,2}|op\d{0,2}|ed\d{0,2
 _CHECKSUM = re.compile(r'\[[a-f0-9]{7,8}\]|\([a-f0-9]{7,8}\)', re.I)
 _SPECIAL = re.compile(r'(?<!\w)(?:ova|oad|specials?|especial(?:es)?|movie|pelicula)(?!\w)|β', re.I)
 _EPISODE = re.compile(r'(?<!\w)S([0-9]{1,4})E([0-9]{1,4})(?![0-9])', re.I)
+import os
+FIRST_SEASON_DEFAULT = os.getenv('KITSUNARR_FIRST_SEASON_DEFAULT', '1') != '0'
 _TAIL_EPISODE = re.compile(r'(?:\s|_)([0-9]{1,4})(?:v[0-9]+)?$', re.I)
 _FILE_DECORATION = re.compile(r'\[[^\]]*\]|\([^()]*\)')
 
@@ -261,4 +263,10 @@ def resolve_season(title, description, *, seasons, episodes, aliases=(), files=N
         number = season_from_complete_numbering(regular, normal, episodes)
         if number is not None:
             return SeasonResolution(number, 'temporada_completa_por_numeracion', False, videos, len(extras))
+        # Fork cruzpazv: en UF la 1.ª temporada va sin marcador y las demás con «Temporada N».
+        # Si el título no declara temporada y los vídeos encajan completos en la T1, es la T1
+        # (sin esto, una T1 de 24 episodios es ambigua frente a una T2 de 24 y no se publica).
+        if (FIRST_SEASON_DEFAULT and 1 in normal and declared < 0 and not file_seasons
+                and season_from_complete_numbering(regular, {1}, episodes) == 1):
+            return SeasonResolution(1, 'primera_temporada_sin_marcador', False, videos, len(extras))
     return SeasonResolution(-1, 'sin_evidencia_suficiente', False, videos, len(extras))

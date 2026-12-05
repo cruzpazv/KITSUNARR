@@ -113,6 +113,30 @@ class SpanishTitleTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(calls, ['A', 'B'])
 
 
+class FirstSeasonTests(unittest.TestCase):
+    def setUp(self):
+        import services.metadata.season_resolution as sr
+        self.sr = sr
+        self.enterContext(patch.object(sr, 'FIRST_SEASON_DEFAULT', True))
+        self.episodes = ([{'season_number': 1, 'episode_number': n, 'absolute_number': n} for n in range(1, 25)] +
+                         [{'season_number': 2, 'episode_number': n, 'absolute_number': 24 + n} for n in range(1, 25)])
+        self.files = [{'path': f'Kusuriya no Hitorigoto - {n:02d} [1080p].mkv'} for n in range(1, 25)]
+
+    def resolve(self, title):
+        return self.sr.resolve_season(title, '', seasons=[1, 2], episodes=self.episodes, files=self.files)
+
+    def test_unmarked_pack_is_first_season(self):
+        result = self.resolve('Los diarios de la boticaria')
+        self.assertEqual(result.number, 1)
+
+    def test_marked_pack_keeps_declared_season(self):
+        self.assertEqual(self.resolve('Los diarios de la boticaria Temporada 2').number, 2)
+
+    def test_disabled_keeps_upstream_ambiguity(self):
+        with patch.object(self.sr, 'FIRST_SEASON_DEFAULT', False):
+            self.assertEqual(self.resolve('Los diarios de la boticaria').number, -1)
+
+
 class PageCacheTests(unittest.IsolatedAsyncioTestCase):
     async def test_browse_pages_are_cached_other_urls_not(self):
         pacing._page_cache.clear()
@@ -164,7 +188,7 @@ class NoiseStopTests(CompletePaginationTests):
 def load_tests(loader, tests, pattern):
     # Solo las pruebas nuevas: MaxPagesTests hereda el fixture, no sus tests.
     suite = unittest.TestSuite()
-    for case in (SpanishTitleTests, PageCacheTests):
+    for case in (SpanishTitleTests, PageCacheTests, FirstSeasonTests):
         suite.addTests(loader.loadTestsFromTestCase(case))
     suite.addTest(MaxPagesTests('test_max_pages_stops_pagination'))
     suite.addTest(NoiseStopTests('test_noise_page_stops_pagination'))

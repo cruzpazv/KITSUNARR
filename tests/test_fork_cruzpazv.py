@@ -85,6 +85,19 @@ class SpanishTitleTests(unittest.IsolatedAsyncioTestCase):
                 patch.object(es, '_sonarr_credentials', return_value=('http://sonarr', 's')):
             self.assertEqual(await es.spanish_titles(None, 7), ('Título ES',))
 
+    async def test_spanish_alias_makes_tracker_title_match(self):
+        from services.metadata.identity import CandidateSet, IdentityCandidate, progressive_identity
+        with open(es.MANUAL_FILE, 'w', encoding='utf-8') as fh:
+            json.dump({'431162': 'Los diarios de la boticaria'}, fh)
+        candidate = IdentityCandidate(tvdb_id=431162, title='The Apothecary Diaries',
+                                      aliases=['Kusuriya no Hitorigoto'], query_recommended=True)
+        found = CandidateSet((candidate,), (), None, False, b'x')
+        title = 'Los diarios de la boticaria'
+        self.assertIsNone(progressive_identity(title, found.candidates).tvdb_id)
+        found = await es.with_spanish_aliases(found, engine=None)
+        self.assertIn('Los diarios de la boticaria', found.candidates[0].aliases)
+        self.assertEqual(progressive_identity(title, found.candidates).tvdb_id, 431162)
+
     async def test_search_context_indexer_caps_names(self):
         calls = []
 
@@ -140,10 +153,19 @@ class MaxPagesTests(CompletePaginationTests):
         self.assertEqual(self.engine.pool.checkedout(), 0)
 
 
+class NoiseStopTests(CompletePaginationTests):
+    async def test_noise_page_stops_pagination(self):
+        self.noise = True  # fixture: páginas enteras descartadas por el prefiltro
+        with patch.object(union, 'NOISE_STOP', True), patch.object(union, 'MAX_PAGES', 100):
+            await self.indexer.search_for_context('Anime', '', budget_seconds=30)
+        self.assertEqual(self.calls, [0])
+
+
 def load_tests(loader, tests, pattern):
     # Solo las pruebas nuevas: MaxPagesTests hereda el fixture, no sus tests.
     suite = unittest.TestSuite()
     for case in (SpanishTitleTests, PageCacheTests):
         suite.addTests(loader.loadTestsFromTestCase(case))
     suite.addTest(MaxPagesTests('test_max_pages_stops_pagination'))
+    suite.addTest(NoiseStopTests('test_noise_page_stops_pagination'))
     return suite

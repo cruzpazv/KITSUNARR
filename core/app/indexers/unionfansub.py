@@ -25,6 +25,7 @@ from core.app.logger import logger
 
 # Fork cruzpazv: tope de páginas por consulta a browse.php
 MAX_PAGES = max(1, int(os.getenv('KITSUNARR_MAX_PAGES', '3')))
+NOISE_STOP = os.getenv('KITSUNARR_NOISE_STOP', '1') != '0'
 from core.app.indexers.base import BaseIndexer
 from core.app.indexers.snapshots import (
     InvalidTrackerSnapshot,
@@ -1498,6 +1499,13 @@ class UnionFansubIndexer(BaseIndexer):
                     if not has_next:
                         break
                     if not has_search_query:
+                        break
+                    # Fork cruzpazv: UF ordena por relevancia y une las palabras con OR («los», «de»…
+                    # coinciden con miles de fichas). Si en esta página el prefiltro descarta la mitad
+                    # o más, lo relevante ya ha salido: no pedir más páginas.
+                    if NOISE_STOP and page_rows and rejected_rows * 2 >= len(page_rows):
+                        logger.info(f"[INDEXER] [{self.name}] Fin por ruido: query='{query}', pagina={page}, "
+                                    f"descartadas={rejected_rows}/{len(page_rows)}.")
                         break
                     # Fork cruzpazv: tope de páginas por consulta (KITSUNARR_MAX_PAGES, 3 por defecto).
                     if page + 1 >= MAX_PAGES:

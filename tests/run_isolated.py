@@ -25,7 +25,7 @@ def main():
     # Fork cruzpazv: la suite upstream comprueba el comportamiento original (sin topes ni
     # caché de páginas); tests/test_fork_cruzpazv.py prueba los topes parcheando los módulos.
     fork_env = {'KITSUNARR_MAX_PAGES': '100000', 'KITSUNARR_MAX_ALIASES': '100000',
-                'KITSUNARR_PAGE_CACHE_SECONDS': '0', 'KITSUNARR_SEERR_URL': '', 'KITSUNARR_SEERR_KEY': ''}
+                'KITSUNARR_PAGE_CACHE_SECONDS': '0', 'KITSUNARR_NOISE_STOP': '0', 'KITSUNARR_SEERR_URL': '', 'KITSUNARR_SEERR_KEY': ''}
     previous = {name: os.environ.get(name) for name in ('KITSUNARR_DATA_DIR', 'KITSUNARR_SECRETS_DIR', *fork_env)}
     os.environ.update(fork_env)
     with tempfile.TemporaryDirectory(prefix='kitsunarr-tests-') as folder:

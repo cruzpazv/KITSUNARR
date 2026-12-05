@@ -8,6 +8,9 @@ Objetivo: buscar en Union Fansub con el **título en español** y con **pocas pe
 | Qué | Dónde | Por qué |
 |---|---|---|
 | Título en español por serie (`titulos_es.json` y/o Seerr) | `services/metadata/spanish_titles.py`, `resolve_search` | UF titula en español; Sonarr solo tiene títulos TheTVDB (inglés, japonés, francés…). Con título ES se busca **solo** con él. |
+| Título en español también como alias al **identificar** la ficha | `with_spanish_aliases` en `identity_runner._resolve` | Sin él, «Los diarios de la boticaria» no llega al 80 % contra los nombres de Sonarr y se publica sin `[tvdb-…]` ni temporada → Sonarr: «Unable to parse release». |
+| tmdbId desde Sonarr si la serie no está en el catálogo local | `_sonarr_tmdb` | Las series que pide Sonarr no siempre están guardadas en Kitsunarr. |
+| Parar de paginar cuando una página es ruido (≥ 50 % descartadas) | `_search_internal` | UF une las palabras con OR y ordena por relevancia: tras los buenos, miles de fichas sin relación. |
 | Tope de nombres por búsqueda (3) | `search_context_indexer` | Upstream probaba todos los alias (10+ en series con traducciones). |
 | Tope de páginas por consulta (3) | `UnionFansubIndexer._search_internal` | Upstream recorría hasta 23 páginas por alias (>100 peticiones por búsqueda). |
 | Caché de páginas `browse.php` (10 min) | `core/app/indexers/pacing.py` | Sonarr repite la búsqueda; la segunda no vuelve a UF. |
@@ -26,6 +29,7 @@ La suite upstream se ejecuta con los topes desactivados (`tests/run_isolated.py`
 | `KITSUNARR_MAX_ALIASES` | `3` | Nombres por búsqueda. |
 | `KITSUNARR_MAX_PAGES` | `3` | Páginas de `browse.php` por nombre. |
 | `KITSUNARR_PAGE_CACHE_SECONDS` | `600` | Caché de páginas de resultados (0 = sin caché). |
+| `KITSUNARR_NOISE_STOP` | `1` | Parar al encontrar una página de ruido (0 = desactivado). |
 
 ## `titulos_es.json`
 
@@ -33,7 +37,7 @@ En la carpeta de datos (`/app/data`, volumen `./kitsunarr/data`). Clave = TVDB i
 
 ```json
 {
-  "355966": "Los diarios de la boticaria",
+  "431162": "Los diarios de la boticaria",
   "81797": ["One Piece"]
 }
 ```

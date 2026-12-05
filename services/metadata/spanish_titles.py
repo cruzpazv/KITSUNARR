@@ -150,3 +150,26 @@ async def apply_spanish_titles(context, engine):
     if len(context.tracker_aliases) > MAX_ALIASES:
         return replace(context, tracker_aliases=context.tracker_aliases[:MAX_ALIASES])
     return context
+
+
+async def with_spanish_aliases(found, engine, *, limit=10):
+    """Fork cruzpazv: añade el título ES a los alias de los candidatos antes de comparar.
+
+    Sin esto, una ficha «Los diarios de la boticaria» no llega al 80 % contra los
+    nombres de Sonarr (inglés/japonés) y se publica sin identidad ni temporada, y
+    Sonarr la rechaza («Unable to parse release»). Solo los primeros ``limit``
+    candidatos (los recomendados van primero) para no consultar Seerr de más.
+    """
+    from dataclasses import replace
+    candidates, changed = [], False
+    ordered = sorted(enumerate(found.candidates), key=lambda pair: (not pair[1].query_recommended, pair[0]))
+    lookup = {index for index, _ in ordered[:limit]}
+    for index, candidate in enumerate(found.candidates):
+        titles = await spanish_titles(engine, candidate.tvdb_id) if index in lookup else ()
+        known = {unicodedata.normalize("NFKC", n).casefold() for n in (candidate.title, *candidate.aliases)}
+        extra = [t for t in titles if unicodedata.normalize("NFKC", t).casefold() not in known]
+        if extra and len(candidate.aliases) + len(extra) <= 200:
+            candidate = candidate.model_copy(update={"aliases": [*candidate.aliases, *extra]})
+            changed = True
+        candidates.append(candidate)
+    return replace(found, candidates=tuple(candidates)) if changed else found

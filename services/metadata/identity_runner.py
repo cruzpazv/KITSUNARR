@@ -202,6 +202,9 @@ class IdentityRunner:
         if discovered.overflow or len(discovered.candidates) > 100:
             raise CatalogError('limit')
         found = discovered
+        # Fork cruzpazv: título en español como alias para reconocer fichas de UF.
+        from services.metadata.spanish_titles import with_spanish_aliases
+        found = await with_spanish_aliases(found, self.engine)
         reference_candidates = (*found.candidates, *self.catalog.library_candidates(excluded_ids, found.connection))
         if persistent:
             if found.connection != snapshot.connection or not await database_call(save_hypotheses, self.engine, snapshot, found,

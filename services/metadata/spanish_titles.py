@@ -74,6 +74,26 @@ def _tmdb_id(engine, tvdb_id):
     return row if isinstance(row, int) else (row[0] if row else None)
 
 
+def _sonarr_credentials(engine):
+    from services.metadata.catalog_store import credentials
+    with catalog_session(engine) as session:
+        return credentials(session)
+
+
+async def _sonarr_tmdb(client, url, key, tvdb_id):
+    """Las series que Sonarr pide no siempre están en el catálogo local: tmdbId desde Sonarr."""
+    headers = {"X-Api-Key": key, "Accept": "application/json"}
+    for path, params in (("/api/v3/series", {"tvdbId": tvdb_id}),
+                         ("/api/v3/series/lookup", {"term": f"tvdb:{tvdb_id}"})):
+        resp = await client.get(f"{url}{path}", params=params, headers=headers)
+        if resp.status_code == 200:
+            rows = resp.json()
+            for row in rows if isinstance(rows, list) else ():
+                if isinstance(row, dict) and row.get("tvdbId") == tvdb_id and isinstance(row.get("tmdbId"), int) and row["tmdbId"] > 0:
+                    return row["tmdbId"]
+    return None
+
+
 async def _seerr_titles(engine, tvdb_id):
     if not (SEERR_URL and SEERR_KEY):
         return ()
@@ -84,11 +104,17 @@ async def _seerr_titles(engine, tvdb_id):
     try:
         from services.metadata.catalog import database_call
         tmdb = await database_call(_tmdb_id, engine, tvdb_id)
-        if tmdb:
-            async with httpx.AsyncClient(timeout=8.0, follow_redirects=False) as client:
+        async with httpx.AsyncClient(timeout=8.0, follow_redirects=False) as client:
+            if not tmdb:
+                url, key = await database_call(_sonarr_credentials, engine)
+                tmdb = await _sonarr_tmdb(client, url, key, tvdb_id)
+            if not tmdb:
+                logger.info("Sin tmdb_id para buscar título ES | tvdb=%s", tvdb_id, extra={"category": "INDEXER"})
+                resp = None
+            else:
                 resp = await client.get(f"{SEERR_URL}/api/v1/tv/{tmdb}", params={"language": "es"},
                                         headers={"X-Api-Key": SEERR_KEY, "Accept": "application/json"})
-            if resp.status_code == 200:
+            if resp is not None and resp.status_code == 200:
                 data = resp.json()
                 original = (data.get("originalName") or "").casefold()
                 name = data.get("name") or ""

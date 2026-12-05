@@ -64,6 +64,27 @@ class SpanishTitleTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(await es.spanish_titles(None, 1), ('Los diarios de la boticaria',))
             self.assertEqual(await es.spanish_titles(None, 2), ())
 
+    async def test_tmdb_from_sonarr_when_not_in_local_catalog(self):
+        original = httpx.AsyncClient
+
+        def handler(request):
+            if request.url.host == 'sonarr':
+                self.assertEqual(request.headers['X-Api-Key'], 's')
+                if request.url.path == '/api/v3/series':
+                    return httpx.Response(200, json=[])
+                return httpx.Response(200, json=[{'tvdbId': 7, 'tmdbId': 70}])
+            self.assertTrue(request.url.path.endswith('/70'))
+            return httpx.Response(200, json={'name': 'Título ES', 'originalName': 'Original'})
+
+        def client(**kwargs):
+            return original(transport=httpx.MockTransport(handler), **kwargs)
+
+        with patch.object(es, 'SEERR_URL', 'http://seerr'), patch.object(es, 'SEERR_KEY', 'k'), \
+                patch.object(es.httpx, 'AsyncClient', side_effect=client), \
+                patch.object(es, '_tmdb_id', return_value=None), \
+                patch.object(es, '_sonarr_credentials', return_value=('http://sonarr', 's')):
+            self.assertEqual(await es.spanish_titles(None, 7), ('Título ES',))
+
     async def test_search_context_indexer_caps_names(self):
         calls = []
 
